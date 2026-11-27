@@ -102,7 +102,7 @@ export async function GET(request: Request) {
         daily: visits.results,
         sources: sources.results,
         pages: pages.results,
-        note: "유입 경로·첫 페이지는 2026-11-25 이후 방문부터 집계",
+        note: "유입 경로·첫 페이지는 2026-11-27 밤 이후 방문부터 집계",
       },
       { headers: NO_STORE },
     );
