@@ -4,6 +4,32 @@ import { useEffect, useState } from "react";
 import { kstDateKey } from "@/lib/kst";
 import { STORAGE_KEYS, readRaw, writeRaw } from "@/lib/storage";
 
+/** 어디서 들어왔는지: 검색엔진·앱 이름만 분류하고 주소 자체는 보내지 않아요 */
+function sourceOf(): string {
+  const ua = navigator.userAgent;
+  if (/KAKAOTALK/i.test(ua)) return "kakao";
+  if (/Instagram|FBAN|FBAV|Line\//i.test(ua)) return "sns";
+  let host = "";
+  try {
+    host = document.referrer ? new URL(document.referrer).hostname : "";
+  } catch {
+    host = "";
+  }
+  if (!host || host === location.hostname || host.endsWith("oneulzip.com")) return "direct";
+  if (host.includes("naver")) return "naver";
+  if (host.includes("google")) return "google";
+  if (host.includes("daum") || host.includes("kakao")) return host.includes("kakao") ? "kakao" : "daum";
+  if (/instagram|facebook|threads|t\.co|twitter|x\.com|youtube|tiktok/.test(host)) return "sns";
+  return "other";
+}
+
+/** 처음 들어온 가게 */
+function pageOf(): string {
+  const seg = location.pathname.split("/")[1] ?? "";
+  if (!seg) return "home";
+  return ["food", "activity", "balance", "fortune", "festival", "stamp", "saved"].includes(seg) ? seg : "etc";
+}
+
 /** 이 숫자보다 적으면 계수기를 숨깁니다 (초반에 "오늘 손님 3명"처럼 썰렁해 보이지 않게) */
 const SHOW_FROM = 50;
 
@@ -15,10 +41,22 @@ export function VisitCounter() {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
+    // 자동화 브라우저(로봇)는 세지 않아요
+    if (navigator.webdriver) return;
     const today = kstDateKey();
     const counted = readRaw(STORAGE_KEYS.visitDay) === today;
     let alive = true;
-    fetch("/api/visit", { method: counted ? "GET" : "POST", cache: "no-store" })
+    fetch(
+      "/api/visit",
+      counted
+        ? { cache: "no-store" }
+        : {
+            method: "POST",
+            cache: "no-store",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ source: sourceOf(), page: pageOf() }),
+          },
+    )
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { ok?: boolean; today?: number } | null) => {
         if (!alive || !data?.ok) return;
